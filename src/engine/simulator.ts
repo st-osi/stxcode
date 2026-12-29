@@ -1,7 +1,6 @@
 import type {
   Dir,
   Frame,
-  Goal,
   Level,
   ProgramCmd,
   SimResult,
@@ -89,11 +88,9 @@ function itemAt(state: SimState, x: number, y: number) {
   );
 }
 
-function matchGoal(goal: Goal, state: SimState, onlyType?: string): number {
-  const relevant = state.items.filter((it) =>
-    onlyType ? it.type === onlyType : true,
-  );
-  return relevant.length;
+function countGoalItems(state: SimState, onlyType?: string): number {
+  return state.items.filter((it) => (onlyType ? it.type === onlyType : true))
+    .length;
 }
 
 export function checkWin(level: Level, state: SimState): boolean {
@@ -102,14 +99,14 @@ export function checkWin(level: Level, state: SimState): boolean {
     return state.x === g.x && state.y === g.y;
   }
   if (g.type === "pick") {
-    const total = matchGoal(g, state, g.itemType);
+    const total = countGoalItems(state, g.itemType);
     const picked = state.items.filter(
       (it) => it.picked && (g.itemType ? it.type === g.itemType : true),
     ).length;
     return total > 0 && picked === total;
   }
   if (g.type === "reach_and_pick") {
-    const total = matchGoal(g, state, g.itemType);
+    const total = countGoalItems(state, g.itemType);
     const picked = state.items.filter(
       (it) => it.picked && (g.itemType ? it.type === g.itemType : true),
     ).length;

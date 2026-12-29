@@ -34,9 +34,11 @@ export function ProgramBuilder(props: Props) {
     PALETTE.filter((t) => props.allowed.includes(t)),
   );
   const chipCount = createMemo(() => countChips(props.rows));
+  const unlimited = () => !Number.isFinite(props.maxLines);
   const costOf = (t: CmdType) => (t === "REPEAT" ? 3 : 1);
   const canAdd = (t: CmdType) =>
-    !props.disabled && chipCount() + costOf(t) <= props.maxLines;
+    !props.disabled &&
+    (unlimited() || chipCount() + costOf(t) <= props.maxLines);
 
   /** flat program index of every command id, matching the parser's lineIndex */
   const flatIndex = createMemo(() => {
@@ -314,10 +316,14 @@ export function ProgramBuilder(props: Props) {
           </span>
           <span
             class={`text-xs font-bold ${
-              chipCount() > props.maxLines ? "text-rose-400" : "text-slate-400"
+              !unlimited() && chipCount() > props.maxLines
+                ? "text-rose-400"
+                : "text-slate-400"
             }`}
           >
-            {chipCount()}/{props.maxLines} lines
+            {unlimited()
+              ? `${chipCount()} line${chipCount() === 1 ? "" : "s"}`
+              : `${chipCount()}/${props.maxLines} lines`}
           </span>
         </div>
 

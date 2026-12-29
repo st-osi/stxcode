@@ -27,7 +27,7 @@ export const world1Levels: Level[] = [
       "Bolt needs to go forward 2 times to reach the charger.",
       "The starter code is already right — press Run and see!",
     ],
-    maxLines: 6,
+    maxLines: Infinity,
     win: { line: "BZZT! Bolt got his first charge. Nice moves!" },
   },
   {
@@ -67,7 +67,7 @@ export const world1Levels: Level[] = [
       "Bolt is facing the wrong way. Which turn points him up?",
       "TURN LEFT, then MOVE forward twice.",
     ],
-    maxLines: 6,
+    maxLines: Infinity,
     win: { line: "Nice turn! Bolt is learning fast." },
   },
   {
@@ -100,7 +100,7 @@ export const world1Levels: Level[] = [
       "Count the empty tiles between Bolt and the charger.",
       "Bolt needs 4 MOVEs to get there.",
     ],
-    maxLines: 8,
+    maxLines: Infinity,
     win: { line: "BZZT! Fully charged! Counting saved Bolt." },
   },
   {
@@ -151,7 +151,7 @@ export const world1Levels: Level[] = [
       "Go right twice, then turn up, go up twice, then turn right and go once.",
       "The starter is missing the last part: add MOVE, TURN RIGHT, MOVE.",
     ],
-    maxLines: 10,
+    maxLines: Infinity,
     win: { line: "Zig-zag zoom! Bolt dodged every box." },
   },
   {
@@ -179,7 +179,7 @@ export const world1Levels: Level[] = [
       "Move Bolt onto the screw, then use PICK.",
       "MOVE, MOVE, then add PICK.",
     ],
-    maxLines: 8,
+    maxLines: Infinity,
     win: { line: "Yum! Bolt loves shiny screws." },
   },
   {
@@ -218,7 +218,7 @@ export const world1Levels: Level[] = [
       "Bolt needs 4 MOVEs in total — the starter is missing one.",
       "Add one more MOVE, then press Run.",
     ],
-    maxLines: 8,
+    maxLines: Infinity,
     win: { line: "Beep boop! Bolt tells the best robot jokes." },
   },
 ];

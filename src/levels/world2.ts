@@ -35,7 +35,7 @@ export const world2Levels: Level[] = [
       "How many tiles does Bolt need to move? Count them!",
       "Change REPEAT to 4 so Bolt moves 4 times.",
     ],
-    maxLines: 8,
+    maxLines: Infinity,
     win: { line: "Zoom! REPEAT saved you so much typing." },
   },
   {
@@ -71,7 +71,7 @@ export const world2Levels: Level[] = [
       "Bolt stops too early. How many MOVEs does he really need?",
       "Count the tiles: Bolt needs 5 MOVEs to reach the charger.",
     ],
-    maxLines: 8,
+    maxLines: Infinity,
     win: { line: "You debugged it! The right number made it work." },
   },
   {
@@ -114,7 +114,7 @@ export const world2Levels: Level[] = [
       "Each screw is 2 moves apart. The pattern is MOVE, MOVE, PICK.",
       "Run it to see the funny bug: Bolt tries to pick up thin air! Add a second MOVE inside the loop.",
     ],
-    maxLines: 10,
+    maxLines: Infinity,
     win: { line: "All screws collected! Bolt is rich!" },
   },
   {
@@ -156,7 +156,7 @@ export const world2Levels: Level[] = [
       "Count the stairs! Each loop makes one stair.",
       "Change REPEAT to 4 so Bolt climbs all 4 stairs.",
     ],
-    maxLines: 12,
+    maxLines: Infinity,
     win: { line: "Beep-boop! Best staircase dance ever!" },
   },
   {
@@ -197,7 +197,7 @@ export const world2Levels: Level[] = [
       "The safe path is straight across the middle row. Count the moves!",
       "Bolt needs 6 MOVEs to reach the charger.",
     ],
-    maxLines: 8,
+    maxLines: Infinity,
     win: { line: "Whoosh! Bolt cruised right past the oil." },
   },
   {
@@ -244,7 +244,7 @@ export const world2Levels: Level[] = [
       "Break it into parts: MOVE once, TURN LEFT, go up 4, TURN RIGHT, go right 5, then PICK.",
       "Use REPEAT for the long straight parts: REPEAT 4 MOVE, then REPEAT 5 MOVE.",
     ],
-    maxLines: 14,
+    maxLines: Infinity,
     win: { line: "YOU DID IT! Bolt is fully charged and you're a real coder!" },
   },
 ];

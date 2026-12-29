@@ -9,6 +9,16 @@ import { Grid } from "./Grid.tsx";
 import { ProgramBuilder } from "./ProgramBuilder.tsx";
 import { WinModal } from "./WinModal.tsx";
 import { Brand } from "./Brand.tsx";
+import {
+  playBonk,
+  playMove,
+  playPick,
+  playSay,
+  playTurnLeft,
+  playTurnRight,
+  playWin,
+  stopSpeaking,
+} from "./sound.ts";
 
 const STEP_MS = 420;
 
@@ -63,6 +73,7 @@ export function GameScreen(props: Props) {
 
   let timer: number | undefined;
   let winHandled = false;
+  let playSeq = 0;
 
   function stopTimer() {
     if (timer !== undefined) {
@@ -71,14 +82,20 @@ export function GameScreen(props: Props) {
     }
   }
 
-  onCleanup(() => stopTimer());
+  onCleanup(() => {
+    playSeq++;
+    stopTimer();
+    stopSpeaking();
+  });
 
   // Any edit to the program resets the playback to the starting position.
   createEffect(
     on(
       program,
       () => {
+        playSeq++;
         stopTimer();
+        stopSpeaking();
         setRunning(false);
         setFrames([]);
         setFrameIdx(0);
@@ -92,6 +109,38 @@ export function GameScreen(props: Props) {
 
   const currentFrame = createMemo<Frame>(
     () => frames()[frameIdx()] ?? readyFrame(),
+  );
+
+  // Funny sound effects for each command (SAY is handled during playback so it
+  // can wait for speech before advancing; wins get the fanfare in handleWin).
+  createEffect(
+    on(
+      currentFrame,
+      (frame) => {
+        if (!frame.step || frame.status === "ready" || frame.status === "win") {
+          return;
+        }
+        if (frame.status === "fail") {
+          playBonk();
+          return;
+        }
+        switch (frame.step.type) {
+          case "MOVE":
+            playMove();
+            break;
+          case "TURN_LEFT":
+            playTurnLeft();
+            break;
+          case "TURN_RIGHT":
+            playTurnRight();
+            break;
+          case "PICK":
+            playPick();
+            break;
+        }
+      },
+      { defer: true },
+    ),
   );
 
   const atEnd = createMemo(() => {
@@ -131,6 +180,7 @@ export function GameScreen(props: Props) {
     if (attempts() === 1) stars += 1;
     setEarnedStars(stars);
     setShowWin(true);
+    playWin();
     props.onWin(stars);
   }
 
@@ -147,26 +197,43 @@ export function GameScreen(props: Props) {
     }
   }
 
-  function playFrom(i: number) {
+  function playFrom(i: number, seq: number) {
+    if (seq !== playSeq) return;
     const list = frames();
     if (i >= list.length) {
       finishRun();
       return;
     }
     setFrameIdx(i);
-    if (i === list.length - 1) {
-      finishRun();
-      return;
+    const frame = list[i];
+    const isLast = i === list.length - 1;
+    const isSay = frame?.step?.type === "SAY";
+
+    const proceed = () => {
+      if (seq !== playSeq) return;
+      if (isLast) {
+        finishRun();
+        return;
+      }
+      timer = window.setTimeout(() => {
+        timer = undefined;
+        playFrom(i + 1, seq);
+      }, isSay ? 180 : STEP_MS);
+    };
+
+    if (isSay) {
+      // Let Bolt finish speaking before moving on to the next command.
+      void playSay(String(frame.step!.arg ?? "beep")).then(proceed);
+    } else {
+      proceed();
     }
-    timer = window.setTimeout(() => {
-      timer = undefined;
-      playFrom(i + 1);
-    }, STEP_MS);
   }
 
   function run() {
     if (running()) return;
     stopTimer();
+    stopSpeaking();
+    const seq = ++playSeq;
     setShowWin(false);
     winHandled = false;
     setAttempts((a) => a + 1);
@@ -179,17 +246,22 @@ export function GameScreen(props: Props) {
       return;
     }
     setRunning(true);
-    playFrom(1);
+    playFrom(1, seq);
   }
 
   function stopRun() {
+    playSeq++;
     stopTimer();
+    stopSpeaking();
     setRunning(false);
   }
 
   function reset() {
+    playSeq++;
     stopTimer();
+    stopSpeaking();
     setRunning(false);
+    setRows(() => []);
     setFrames([]);
     setFrameIdx(0);
     setFinalResult(null);
@@ -199,7 +271,9 @@ export function GameScreen(props: Props) {
 
   function stepOne() {
     if (running()) return;
+    playSeq++;
     stopTimer();
+    stopSpeaking();
     let list = frames();
     const r0 = finalResult();
     if (list.length === 0 || (r0 && r0.status === "error")) {
@@ -217,9 +291,23 @@ export function GameScreen(props: Props) {
     }
     const next = frameIdx() + 1;
     setFrameIdx(next);
+    const frame = list[next];
+    const speech =
+      frame?.step?.type === "SAY"
+        ? playSay(String(frame.step.arg ?? "beep"))
+        : null;
     if (next === list.length - 1) {
       const r = finalResult();
-      if (r?.status === "win") handleWin();
+      if (r?.status === "win") {
+        if (speech) {
+          const seq = playSeq;
+          void speech.then(() => {
+            if (seq === playSeq) handleWin();
+          });
+        } else {
+          handleWin();
+        }
+      }
     }
   }
 

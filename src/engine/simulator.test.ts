@@ -75,6 +75,29 @@ test("wall bump fails with a friendly message", () => {
   assert.match(sim.result.message, /BONK/);
 });
 
+test("crossing the goal mid-program does not win unless Bolt ends there", () => {
+  // w1-1 starts at (0,2) and the charger is at (2,2).
+  const level = ALL_LEVELS.find((l) => l.id === "w1-1")!;
+
+  // 3 MOVEs: Bolt crosses the charger at (2,2) then rolls on to (3,2).
+  const overshoot = simulate(
+    level,
+    hydrateProgram([{ type: "MOVE" }, { type: "MOVE" }, { type: "MOVE" }]),
+  );
+  assert.equal(overshoot.result.status, "incomplete");
+  assert.equal(overshoot.frames[overshoot.frames.length - 1]!.state.x, 3);
+  assert.ok(overshoot.frames.every((f) => f.status !== "win"));
+  assert.match(overshoot.result.message, /goal/i);
+
+  // 2 MOVEs: Bolt ends on the charger, so it is a win.
+  const exact = simulate(
+    level,
+    hydrateProgram([{ type: "MOVE" }, { type: "MOVE" }]),
+  );
+  assert.equal(exact.result.status, "win");
+  assert.equal(exact.frames[exact.frames.length - 1]!.status, "win");
+});
+
 test("empty program returns an error prompt", () => {
   const level = ALL_LEVELS[0]!;
   const sim = simulate(level, []);

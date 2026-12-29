@@ -32,7 +32,7 @@ npm run preview  # serve the production build locally
 - Pick a level, read the story, build a program with the command chips (click to add,
   drag to reorder, drag into/out of a `REPEAT` loop, or use the small arrow buttons).
 - Press **Run** to watch Bolt act out each command step by step. **Step** runs one command
-  at a time; **Reset** puts Bolt back at the start (your code stays).
+  at a time; **Reset** puts Bolt back at the start and clears your program.
 - `REPEAT 3 … END` shows a lap counter (`lap 2 of 3`) while running so kids can *see* the loop.
 - Solve a level to earn up to 3 stars:
   1. ⭐ solved

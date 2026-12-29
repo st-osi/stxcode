@@ -170,11 +170,12 @@ export function simulate(level: Level, program: ProgramCmd[]): SimResult {
     };
   }
 
+  let touchedGoalDuringRun = false;
+
   for (let i = 0; i < steps.length; i++) {
     const step: SimStep = steps[i];
     let message = "";
     let failed = false;
-    let won = false;
 
     const next = cloneState(state);
     next.said = null;
@@ -243,9 +244,9 @@ export function simulate(level: Level, program: ProgramCmd[]): SimResult {
     }
 
     if (!failed && checkWin(level, next)) {
-      won = true;
-      message = level.win.line;
-      next.mood = "win";
+      // Reaching the goal mid-program is not enough: Bolt must still be
+      // there when the whole program finishes. Keep running the rest.
+      touchedGoalDuringRun = true;
     }
 
     frames.push({
@@ -254,7 +255,7 @@ export function simulate(level: Level, program: ProgramCmd[]): SimResult {
       stepIndex: i,
       lineIndex: step.lineIndex,
       message,
-      status: won ? "win" : failed ? "fail" : "running",
+      status: failed ? "fail" : "running",
       lap: step.lap,
       totalLaps: step.totalLaps,
       repeatLineIndex: step.repeatLineIndex,
@@ -269,16 +270,9 @@ export function simulate(level: Level, program: ProgramCmd[]): SimResult {
         result: { status: "fail", message, lineIndex: step.lineIndex },
       };
     }
-    if (won) {
-      return {
-        frames,
-        errors: [],
-        result: { status: "win", message, lineIndex: step.lineIndex },
-      };
-    }
   }
 
-  // All commands ran without winning.
+  // Win only if Bolt finishes the program at the destination.
   if (checkWin(level, state)) {
     const last = frames[frames.length - 1];
     last.status = "win";
@@ -296,7 +290,9 @@ export function simulate(level: Level, program: ProgramCmd[]): SimResult {
     errors: [],
     result: {
       status: "incomplete",
-      message: "Bolt ran out of commands. Try adding more!",
+      message: touchedGoalDuringRun
+        ? "Bolt passed the goal, but he didn't stop there. End your program on the goal tile!"
+        : "Bolt ran out of commands. Try adding more!",
       lineIndex: frames[frames.length - 1]?.lineIndex ?? null,
     },
   };

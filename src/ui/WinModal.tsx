@@ -48,7 +48,7 @@ export function WinModal(props: {
   onExit: () => void;
   onClose: () => void;
 }) {
-  const confetti = createMemo(() => makeConfetti(42));
+  const confetti = createMemo(() => makeConfetti(64));
 
   return (
     <Show when={props.show}>

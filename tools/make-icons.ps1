@@ -95,6 +95,7 @@ function New-StxIcon([int]$size, [string]$outPath, [bool]$maskable) {
 $outDir = Join-Path (Get-Location) "public\icons"
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 
+New-StxIcon 180 (Join-Path $outDir "icon-180.png") $false
 New-StxIcon 192 (Join-Path $outDir "icon-192.png") $false
 New-StxIcon 512 (Join-Path $outDir "icon-512.png") $false
 New-StxIcon 512 (Join-Path $outDir "icon-maskable-512.png") $true

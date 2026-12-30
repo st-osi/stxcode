@@ -5,17 +5,40 @@ type InstallPromptEvent = Event & {
   userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform?: string }>;
 };
 
-const [promptEvent, setPromptEvent] = createSignal<InstallPromptEvent | null>(null);
+const [promptEvent, setPromptEvent] = createSignal<InstallPromptEvent | null>(
+  null,
+);
 const [installed, setInstalled] = createSignal(false);
 
 let started = false;
+
+function checkStandalone(): boolean {
+  if (typeof window === "undefined") return false;
+  const mediaStandalone = window.matchMedia?.("(display-mode: standalone)")
+    .matches;
+  // iOS Safari exposes navigator.standalone (not in the TS DOM types).
+  const iosStandalone =
+    (window.navigator as Navigator & { standalone?: boolean }).standalone ===
+    true;
+  return !!mediaStandalone || iosStandalone;
+}
+
+/** True on iPhone / iPad / iPod (iPadOS reports itself as a touch Mac). */
+export function isIosDevice(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const ua = navigator.userAgent;
+  const iPadOs = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;
+  return /iPad|iPhone|iPod/.test(ua) || iPadOs;
+}
+
+export const isStandalone = () => installed() || checkStandalone();
 
 /** Listen for the browser's "you can install this app" signal. */
 export function initInstallPrompt(): void {
   if (started || typeof window === "undefined") return;
   started = true;
 
-  if (window.matchMedia?.("(display-mode: standalone)").matches) {
+  if (checkStandalone()) {
     setInstalled(true);
   }
 
@@ -30,7 +53,12 @@ export function initInstallPrompt(): void {
   });
 }
 
-export const canInstall = () => promptEvent() !== null && !installed();
+/** Chromium-style one-tap install is available. */
+export const canInstall = () => promptEvent() !== null && !isStandalone();
+
+/** iOS/iPadOS: no install prompt API — show "Add to Home Screen" instructions instead. */
+export const needsIosInstallHelp = () =>
+  isIosDevice() && !canInstall() && !isStandalone();
 
 export async function promptInstall(): Promise<void> {
   const ev = promptEvent();

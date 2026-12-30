@@ -5,6 +5,7 @@ import { goalText } from "../engine/simulator.ts";
 import type { Profile } from "../progress/db.ts";
 import { Brand, BrandMark, Wordmark } from "./Brand.tsx";
 import { ProfilePill } from "./ProfilePill.tsx";
+import { InstallButton } from "./InstallButton.tsx";
 
 interface Props {
   profile: Profile;
@@ -96,7 +97,8 @@ export function LevelMap(props: Props) {
     <div class="mx-auto flex w-full max-w-5xl flex-col gap-6 px-3 py-6 sm:px-4 lg:px-6">
       {/* Hero */}
       <header class="relative rounded-3xl border-2 border-space-600 bg-space-800/70 p-5 pt-14 text-center shadow-toy sm:p-7 sm:pt-14">
-        <div class="absolute right-3 top-3">
+        <div class="absolute right-3 top-3 flex items-center gap-2">
+          <InstallButton />
           <ProfilePill
             profile={props.profile}
             showStars={true}

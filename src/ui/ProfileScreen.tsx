@@ -9,6 +9,7 @@ import type { Profile } from "../progress/db.ts";
 import { Brand, BrandMark, Wordmark } from "./Brand.tsx";
 import { DemoBoard } from "./DemoBoard.tsx";
 import { ProfilePill } from "./ProfilePill.tsx";
+import { InstallButton } from "./InstallButton.tsx";
 
 interface Props {
   profiles: Profile[];
@@ -170,6 +171,8 @@ export function ProfileScreen(props: Props) {
               )}
             </Show>
 
+            <InstallButton />
+
             <button
               type="button"
               onClick={openGate}
@@ -188,7 +191,7 @@ export function ProfileScreen(props: Props) {
         <section class="grid items-center gap-6 lg:grid-cols-[1.05fr_0.95fr]">
           <div class="text-center lg:text-left">
             <span class="inline-flex items-center gap-2 rounded-full border-2 border-cyan-400/40 bg-cyan-400/10 px-3 py-1 font-display text-xs font-extrabold text-cyan-200">
-              🚀 Learn to code · ages 8–10
+              🚀 Learn to code · ages 8–12
             </span>
             <h1 class="mt-3 font-display text-3xl font-extrabold leading-tight tracking-tight text-white sm:text-4xl">
               Teach <span class="text-cyan-300">Bolt</span> the robot with{" "}

@@ -52,8 +52,9 @@ Regenerate the PNG icons any time with `powershell -File tools/make-icons.ps1`.
 ## How the game works
 
 - Pick a level, read the story, build a program with the command chips (click to add,
-  drag to reorder, drag into/out of `REPEAT` loops — including nested loops — or use the
-  small arrow buttons).
+  drag the ⠿ handle to reorder or to drag commands into/out of `REPEAT` loops — including
+  nested loops; drag & drop uses Pointer Events so it works with mouse, touch (iPad) and
+  pen. The small arrow buttons `↳` / `↱` / `▲` / `▼` / `✕` are handy shortcuts too).
 - Press **Run** to watch Bolt act out each command step by step. **Step** runs one command
   at a time; **Reset** puts Bolt back at the start and clears your program.
 - `REPEAT 3 … END` shows a lap counter (`lap 2 of 3`) while running so kids can *see* the

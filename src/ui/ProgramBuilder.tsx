@@ -1,4 +1,4 @@
-import { For, Show, createMemo, createSignal } from "solid-js";
+import { For, Show, createMemo, createSignal, onCleanup } from "solid-js";
 import type { JSX } from "solid-js";
 import type { CmdType, ProgramCmd, RepeatFrame } from "../engine/types.ts";
 import { COMMANDS, PALETTE } from "../engine/commands.ts";
@@ -53,15 +53,36 @@ const REPEAT_THEMES = [
   },
 ];
 
+interface DragInfo {
+  src: RowPath;
+  label: string;
+  icon: string;
+  chip: string;
+}
+
+interface GapEntry {
+  key: () => string;
+  target: () => DropTarget;
+}
+
 function gapKey(container: RowPath, index: number): string {
   return `${container.join(".")}#${index}`;
 }
 
-export function ProgramBuilder(props: Props) {
-  const [dragSrc, setDragSrc] = createSignal<RowPath | null>(null);
-  const [dropTarget, setDropTarget] = createSignal<string | null>(null);
+function pathStartsWith(prefix: RowPath, path: RowPath): boolean {
+  return (
+    prefix.length <= path.length && prefix.every((v, i) => path[i] === v)
+  );
+}
 
-  const dragging = () => dragSrc() !== null;
+export function ProgramBuilder(props: Props) {
+  // Active pointer drag (mouse, touch or pen). `pos` is the pointer position.
+  const [drag, setDrag] = createSignal<
+    (DragInfo & { x: number; y: number }) | null
+  >(null);
+  const [dropTargetKey, setDropTargetKey] = createSignal<string | null>(null);
+
+  const dragging = () => drag() !== null;
   const paletteTypes = createMemo(() =>
     PALETTE.filter((t) => props.allowed.includes(t)),
   );
@@ -97,22 +118,165 @@ export function ProgramBuilder(props: Props) {
     if (next) props.setRows(() => next);
   };
 
-  function startDrag(e: DragEvent, src: RowPath) {
-    if (props.disabled) {
-      e.preventDefault();
-      return;
-    }
-    setDragSrc(src);
-    if (e.dataTransfer) {
-      e.dataTransfer.effectAllowed = "move";
-      e.dataTransfer.setData("text/plain", "stxcode");
+  // --- Pointer drag & drop -------------------------------------------------
+
+  const gapRegistry = new Map<HTMLElement, GapEntry>();
+  let scrollEl: HTMLDivElement | undefined;
+
+  let pending:
+    | {
+        pointerId: number;
+        startX: number;
+        startY: number;
+        info: DragInfo;
+        started: boolean;
+      }
+    | null = null;
+  let lastPointer = { x: 0, y: 0 };
+  let scrollTimer: number | undefined;
+
+  function stopScrollTimer() {
+    if (scrollTimer !== undefined) {
+      window.clearInterval(scrollTimer);
+      scrollTimer = undefined;
     }
   }
 
-  function endDrag() {
-    setDragSrc(null);
-    setDropTarget(null);
+  function removeWindowListeners() {
+    window.removeEventListener("pointermove", onWinPointerMove);
+    window.removeEventListener("pointerup", onWinPointerUp);
+    window.removeEventListener("pointercancel", onWinPointerCancel);
+    stopScrollTimer();
   }
+
+  onCleanup(() => {
+    removeWindowListeners();
+  });
+
+  function beginDrag(e: PointerEvent, info: DragInfo) {
+    if (props.disabled) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    const targetEl = e.target as HTMLElement | null;
+    if (!targetEl) return;
+    // Buttons inside chips (arrows, +/- , delete) must keep working normally.
+    if (targetEl.closest("button")) return;
+    // On touch, only the grip handle starts a drag so the page can still scroll.
+    const onHandle = !!targetEl.closest("[data-drag-handle]");
+    if (e.pointerType !== "mouse" && !onHandle) return;
+
+    removeWindowListeners();
+    pending = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      info,
+      started: false,
+    };
+    window.addEventListener("pointermove", onWinPointerMove, { passive: false });
+    window.addEventListener("pointerup", onWinPointerUp);
+    window.addEventListener("pointercancel", onWinPointerCancel);
+  }
+
+  function onWinPointerMove(e: PointerEvent) {
+    if (!pending || e.pointerId !== pending.pointerId) return;
+    const dx = e.clientX - pending.startX;
+    const dy = e.clientY - pending.startY;
+    if (!pending.started) {
+      if (dx * dx + dy * dy < 36) return; // small movement threshold (6px)
+      pending.started = true;
+      setDrag({ ...pending.info, x: e.clientX, y: e.clientY });
+      scrollTimer = window.setInterval(autoScrollTick, 60);
+    }
+    if (e.cancelable) e.preventDefault();
+    updateDragPosition(e.clientX, e.clientY);
+  }
+
+  function onWinPointerUp(e: PointerEvent) {
+    if (!pending || e.pointerId !== pending.pointerId) return;
+    const started = pending.started;
+    const info = pending.info;
+    removeWindowListeners();
+    pending = null;
+
+    if (started) {
+      const key = dropTargetKey() ?? hitTestGap(e.clientX, e.clientY);
+      const entry = key ? findGapByKey(key) : undefined;
+      if (entry) {
+        const res = dropItem(props.rows, info.src, entry.target());
+        if (res) props.setRows(() => res);
+      }
+    }
+    setDrag(null);
+    setDropTargetKey(null);
+  }
+
+  function onWinPointerCancel() {
+    removeWindowListeners();
+    pending = null;
+    setDrag(null);
+    setDropTargetKey(null);
+  }
+
+  function updateDragPosition(x: number, y: number) {
+    lastPointer = { x, y };
+    setDrag((d) => (d ? { ...d, x, y } : d));
+    const key = hitTestGap(x, y);
+    if (dropTargetKey() !== key) setDropTargetKey(key);
+  }
+
+  function autoScrollTick() {
+    if (!scrollEl || !pending || !pending.started) return;
+    const r = scrollEl.getBoundingClientRect();
+    const edge = 56;
+    let delta = 0;
+    if (lastPointer.y < r.top + edge) delta = -16;
+    else if (lastPointer.y > r.bottom - edge) delta = 16;
+    if (delta !== 0) {
+      const before = scrollEl.scrollTop;
+      scrollEl.scrollTop += delta;
+      if (scrollEl.scrollTop !== before) {
+        updateDragPosition(lastPointer.x, lastPointer.y);
+      }
+    }
+  }
+
+  function hitTestGap(x: number, y: number): string | null {
+    const active = drag();
+    let best: { key: string; dist: number } | null = null;
+    for (const [el, entry] of gapRegistry) {
+      if (!el.isConnected) {
+        gapRegistry.delete(el);
+        continue;
+      }
+      const target = entry.target();
+      // A REPEAT block can't be dropped into its own body.
+      if (active && pathStartsWith(active.src, target.container)) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) continue;
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      const padX = 32;
+      const padY = Math.max(18, r.height / 2 + 6);
+      if (x < r.left - padX || x > r.right + padX) continue;
+      if (y < r.top - padY || y > r.bottom + padY) continue;
+      const dist = Math.abs(y - cy) + Math.abs(x - cx) * 0.05;
+      if (!best || dist < best.dist) best = { key: entry.key(), dist };
+    }
+    return best?.key ?? null;
+  }
+
+  function findGapByKey(key: string): GapEntry | undefined {
+    for (const [el, entry] of gapRegistry) {
+      if (!el.isConnected) {
+        gapRegistry.delete(el);
+        continue;
+      }
+      if (entry.key() === key) return entry;
+    }
+    return undefined;
+  }
+
+  // --- UI helpers ----------------------------------------------------------
 
   function IconButton(
     action: () => void,
@@ -137,6 +301,21 @@ export function ProgramBuilder(props: Props) {
     );
   }
 
+  function DragHandle() {
+    return (
+      <span
+        data-drag-handle
+        title="Drag to move"
+        aria-hidden="true"
+        class={`flex h-6 w-6 shrink-0 touch-none select-none items-center justify-center rounded-lg bg-space-900/35 text-sm leading-none text-white/85 ${
+          props.disabled ? "opacity-40" : "cursor-grab active:cursor-grabbing"
+        }`}
+      >
+        ⠿
+      </span>
+    );
+  }
+
   function Gap(p: {
     container: RowPath;
     index: number;
@@ -145,28 +324,12 @@ export function ProgramBuilder(props: Props) {
     tone?: string;
   }) {
     const key = () => gapKey(p.container, p.index);
-    const active = () => dropTarget() === key();
-
-    const handleOver = (e: DragEvent) => {
-      if (props.disabled || !dragging()) return;
-      e.preventDefault();
-      if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
-      if (dropTarget() !== key()) setDropTarget(key());
-    };
-    const handleLeave = () => {
-      if (dropTarget() === key()) setDropTarget(null);
-    };
-    const handleDrop = (e: DragEvent) => {
-      e.preventDefault();
-      const src = dragSrc();
-      setDropTarget(null);
-      setDragSrc(null);
-      if (!src || props.disabled) return;
-      const res = dropItem(props.rows, src, {
-        container: p.container,
-        index: p.index,
+    const active = () => dropTargetKey() === key();
+    const register = (node: HTMLDivElement) => {
+      gapRegistry.set(node, {
+        key,
+        target: () => ({ container: p.container, index: p.index }),
       });
-      if (res) props.setRows(() => res);
     };
 
     return (
@@ -174,26 +337,28 @@ export function ProgramBuilder(props: Props) {
         when={!p.tall}
         fallback={
           <div
-            class={`flex min-h-10 items-center justify-center rounded-xl border-2 border-dashed px-3 py-2 text-center text-[11px] font-bold transition-colors ${
+            ref={register}
+            class={`flex min-h-12 items-center justify-center rounded-xl border-2 border-dashed px-3 py-2 text-center text-[11px] font-bold transition-colors ${
               active()
                 ? "border-cyan-300 bg-cyan-300/15 text-cyan-100"
                 : (p.tone ?? "border-violet-400/40 text-violet-200/70")
             }`}
-            onDragOver={handleOver}
-            onDragLeave={handleLeave}
-            onDrop={handleDrop}
           >
             {p.hint ?? "Drag a command here"}
           </div>
         }
       >
         <div
+          ref={register}
           class={`relative shrink-0 transition-all ${
-            dragging() ? "h-3.5" : "h-1.5"
+            dragging()
+              ? `h-7 rounded-lg border-2 border-dashed ${
+                  active()
+                    ? "border-cyan-300 bg-cyan-300/15"
+                    : "border-space-600/80 bg-space-700/25"
+                }`
+              : "h-1.5"
           }`}
-          onDragOver={handleOver}
-          onDragLeave={handleLeave}
-          onDrop={handleDrop}
         >
           <Show when={active()}>
             <div class="pointer-events-none absolute inset-x-1 top-1/2 h-1 -translate-y-1/2 rounded-full bg-cyan-300 shadow-[0_0_10px_rgba(103,232,249,0.95)]" />
@@ -215,28 +380,33 @@ export function ProgramBuilder(props: Props) {
   }) {
     const info = () => COMMANDS[c.cmd.type];
     const isSay = () => c.cmd.type === "SAY";
+    const label = () =>
+      isSay() ? `SAY "${String(c.cmd.arg ?? "beep")}"` : info().label;
     return (
       <div
-        draggable={!props.disabled}
-        onDragStart={(e) => startDrag(e, c.path)}
-        onDragEnd={endDrag}
-        class={`flex items-center gap-1.5 rounded-xl border-b-4 px-2 py-1.5 font-display text-xs font-extrabold text-white shadow-sm transition sm:text-sm ${
+        onPointerDown={(e) =>
+          beginDrag(e, {
+            src: c.path,
+            label: label(),
+            icon: info().icon,
+            chip: info().chip,
+          })
+        }
+        onContextMenu={(e) => e.preventDefault()}
+        class={`flex items-center gap-1.5 rounded-xl border-b-4 px-2 py-1.5 font-display text-xs font-extrabold text-white shadow-sm transition select-none sm:text-sm ${
           info().chip
         } ${
           c.active
             ? "ring-2 ring-cyan-200 ring-offset-2 ring-offset-space-800 brightness-110"
             : ""
-        } ${
-          props.disabled ? "opacity-60" : "cursor-grab active:cursor-grabbing"
-        }`}
+        } ${props.disabled ? "opacity-60" : ""}`}
       >
+        <DragHandle />
         <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-space-900/45 text-[10px] font-bold text-white/80">
           {c.lineNo}
         </span>
         <span aria-hidden="true">{info().icon}</span>
-        <span class="whitespace-nowrap">
-          {isSay() ? `SAY "${String(c.cmd.arg ?? "beep")}"` : info().label}
-        </span>
+        <span class="whitespace-nowrap">{label()}</span>
         <Show when={isSay()}>
           {IconButton(
             () => update((r) => cycleSayAt(r, c.path)),
@@ -299,36 +469,42 @@ export function ProgramBuilder(props: Props) {
     canDown: boolean;
     activeInfo: RepeatFrame | undefined;
   }) {
-    const depth = () => b.path.length; // 1 for root repeats, 2 for nested, ...
+    const depth = () => b.path.length;
     const theme = () =>
       REPEAT_THEMES[Math.min(depth() - 1, REPEAT_THEMES.length - 1)]!;
     const active = () => b.activeInfo !== undefined;
     const lapBadge = () =>
-      b.activeInfo ? `lap ${b.activeInfo.lap} of ${b.activeInfo.totalLaps}` : null;
+      b.activeInfo
+        ? `lap ${b.activeInfo.lap} of ${b.activeInfo.totalLaps}`
+        : null;
+    const count = () => Number(b.row.header.arg ?? 2);
 
     return (
       <div
         class={`rounded-2xl border-2 p-1.5 transition-colors ${
-          active()
-            ? theme().active
-            : `${theme().border} ${theme().bg}`
+          active() ? theme().active : `${theme().border} ${theme().bg}`
         }`}
       >
         {/* REPEAT header */}
         <div
-          draggable={!props.disabled}
-          onDragStart={(e) => startDrag(e, b.path)}
-          onDragEnd={endDrag}
-          class={`flex flex-wrap items-center gap-1.5 rounded-xl border-b-4 px-2 py-1.5 font-display text-xs font-extrabold text-white sm:text-sm ${
+          onPointerDown={(e) =>
+            beginDrag(e, {
+              src: b.path,
+              label: `REPEAT ${count()}`,
+              icon: "🔁",
+              chip: COMMANDS.REPEAT.chip,
+            })
+          }
+          onContextMenu={(e) => e.preventDefault()}
+          class={`flex flex-wrap items-center gap-1.5 rounded-xl border-b-4 px-2 py-1.5 font-display text-xs font-extrabold text-white select-none sm:text-sm ${
             COMMANDS.REPEAT.chip
           } ${
             active()
               ? "ring-2 ring-cyan-200 ring-offset-2 ring-offset-space-800"
               : ""
-          } ${
-            props.disabled ? "opacity-60" : "cursor-grab active:cursor-grabbing"
-          }`}
+          } ${props.disabled ? "opacity-60" : ""}`}
         >
+          <DragHandle />
           <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-space-900/45 text-[10px] font-bold text-white/80">
             {b.lineNo}
           </span>
@@ -338,16 +514,16 @@ export function ProgramBuilder(props: Props) {
             {IconButton(
               () => update((r) => setRepeatCountAt(r, b.path, -1)),
               "Fewer times",
-              props.disabled || Number(b.row.header.arg ?? 2) <= 2,
+              props.disabled || count() <= 2,
               "−",
             )}
             <span class="w-5 text-center text-sm font-extrabold">
-              {Number(b.row.header.arg ?? 2)}
+              {count()}
             </span>
             {IconButton(
               () => update((r) => setRepeatCountAt(r, b.path, 1)),
               "More times",
-              props.disabled || Number(b.row.header.arg ?? 2) >= 9,
+              props.disabled || count() >= 9,
               "+",
             )}
           </span>
@@ -493,7 +669,8 @@ export function ProgramBuilder(props: Props) {
           Commands
         </h2>
         <p class="text-xs font-semibold text-slate-400">
-          Click to add · drag chips to move them
+          Click to add · drag the ⠿ handle to move a command (works with touch
+          too)
         </p>
       </div>
 
@@ -537,7 +714,12 @@ export function ProgramBuilder(props: Props) {
           </span>
         </div>
 
-        <div class="max-h-[420px] overflow-y-auto pr-1">
+        <div
+          ref={scrollEl}
+          class={`max-h-[420px] overflow-y-auto pr-1 ${
+            dragging() ? "touch-none" : ""
+          }`}
+        >
           <div class="flex flex-col">
             <Gap container={[]} index={0} />
             <For each={props.rows}>
@@ -559,6 +741,23 @@ export function ProgramBuilder(props: Props) {
           </Show>
         </div>
       </div>
+
+      {/* Floating drag ghost that follows the finger / cursor */}
+      <Show when={drag()}>
+        {(d) => (
+          <div
+            class="pointer-events-none fixed z-[100] -translate-x-1/2 -translate-y-[150%]"
+            style={{ left: `${d().x}px`, top: `${d().y}px` }}
+          >
+            <div
+              class={`flex items-center gap-1.5 rounded-xl border-b-4 px-2.5 py-1.5 font-display text-xs font-extrabold text-white opacity-95 shadow-toy ${d().chip}`}
+            >
+              <span aria-hidden="true">{d().icon}</span>
+              <span class="whitespace-nowrap">{d().label}</span>
+            </div>
+          </div>
+        )}
+      </Show>
     </div>
   );
 }

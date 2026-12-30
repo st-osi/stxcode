@@ -34,6 +34,20 @@ export interface Hazard {
   type: "oil";
 }
 
+/** A latched button: stepping on it adds its id to the state's `active` list. */
+export interface Plate {
+  x: number;
+  y: number;
+  id: string;
+}
+
+/** A gate: closed until `opensBy` is in the state's `active` list (plate id or key id). */
+export interface Gate {
+  x: number;
+  y: number;
+  opensBy: string;
+}
+
 export interface ItemDef {
   x: number;
   y: number;
@@ -55,12 +69,15 @@ export interface GridDef {
   hazards: Hazard[];
   items: ItemDef[];
   goalTile?: GoalTile;
+  plates?: Plate[];
+  gates?: Gate[];
 }
 
 export type Goal =
   | { type: "reach"; x: number; y: number }
   | { type: "pick"; itemType?: string }
-  | { type: "reach_and_pick"; x: number; y: number; itemType?: string };
+  | { type: "reach_and_pick"; x: number; y: number; itemType?: string }
+  | { type: "visit"; tiles: { x: number; y: number }[] };
 
 export interface Level {
   id: string;
@@ -102,6 +119,15 @@ export interface SimState {
   said: string | null;
   trail: { x: number; y: number }[];
   mood: Mood;
+  /** Activated plate ids + picked key ids (things that can open gates). */
+  active: string[];
+}
+
+/** One active REPEAT lap (outermost first) for the loop being executed. */
+export interface RepeatFrame {
+  lineIndex: number;
+  lap: number;
+  totalLaps: number;
 }
 
 export interface SimStep {
@@ -112,6 +138,7 @@ export interface SimStep {
   lap: number | null;
   totalLaps: number | null;
   inRepeat: boolean;
+  repeatStack: RepeatFrame[];
 }
 
 export type FrameStatus =
@@ -132,6 +159,7 @@ export interface Frame {
   lap: number | null;
   totalLaps: number | null;
   repeatLineIndex: number | null;
+  repeatStack: RepeatFrame[];
 }
 
 export interface ParseError {

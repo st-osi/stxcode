@@ -30,13 +30,26 @@ npm run build    # typecheck + production build into dist/
 npm run preview  # serve the production build locally
 ```
 
+## Worlds (6 worlds × 6 levels = 36 puzzles)
+
+| World | Theme | Teaches |
+|---|---|---|
+| 1 🌅 Bolt Wakes Up | sequence | `MOVE`, turns, `PICK`, `SAY` |
+| 2 🔁 The Loopy Lab | `REPEAT` | loops, counting, loop patterns |
+| 3 🛠️ The Glitch Factory | debugging | fix-the-bug levels (wrong turn, missing step, wrong count, extra command) |
+| 4 🎨 Pixel Art Lab | paint goals | `REPEAT` + turns draw lines, squares, letters and pictures |
+| 5 🔐 The Locked Lab | plates & gates | step on buttons or `PICK` keys to open locked gates |
+| 6 🗼 Loop-de-Loop Tower | nested `REPEAT` | loops inside loops (up to 3 deep), lap badges for each loop |
+
 ## How the game works
 
 - Pick a level, read the story, build a program with the command chips (click to add,
-  drag to reorder, drag into/out of a `REPEAT` loop, or use the small arrow buttons).
+  drag to reorder, drag into/out of `REPEAT` loops — including nested loops — or use the
+  small arrow buttons).
 - Press **Run** to watch Bolt act out each command step by step. **Step** runs one command
   at a time; **Reset** puts Bolt back at the start and clears your program.
-- `REPEAT 3 … END` shows a lap counter (`lap 2 of 3`) while running so kids can *see* the loop.
+- `REPEAT 3 … END` shows a lap counter (`lap 2 of 3`) while running so kids can *see* the
+  loop. Nested loops show a lap badge on both the outer and inner loop.
 - Solve a level to earn up to 3 stars:
   1. ⭐ solved
   2. ⭐⭐ solved with a program no longer than the level's solution
@@ -56,6 +69,10 @@ src/
   levels/        # content-as-code: one file per world
     world1.ts    # World 1: Bolt Wakes Up (sequence)
     world2.ts    # World 2: The Loopy Lab (REPEAT)
+    world3.ts    # World 3: The Glitch Factory (debugging)
+    world4.ts    # World 4: Pixel Art Lab (paint/visit goals)
+    world5.ts    # World 5: The Locked Lab (plates, keys, gates)
+    world6.ts    # World 6: Loop-de-Loop Tower (nested REPEAT)
     index.ts
   progress/      # profiles + per-profile stars
     db.ts        # IndexedDB store (localStorage fallback), emoji list, legacy migration
@@ -77,7 +94,7 @@ src/
 
 ## Add a new level (all in code)
 
-Add an object to `src/levels/world1.ts` or `src/levels/world2.ts`:
+Add an object to one of the `src/levels/world*.ts` files:
 
 ```ts
 {
@@ -86,18 +103,26 @@ Add an object to `src/levels/world1.ts` or `src/levels/world2.ts`:
   worldName: "The Loopy Lab",
   title: "My New Level",
   story: "A short, funny mission for Bolt.",
-  goal: { type: "reach", x: 4, y: 2 },        // or { type: "pick", itemType: "screw" }
+  // goal options:
+  //   { type: "reach", x: 4, y: 2 }
+  //   { type: "pick", itemType: "screw" }         (items: type "screw" | "key" | ...)
+  //   { type: "visit", tiles: [{ x: 1, y: 1 }, ...] }   (paint goal)
+  goal: { type: "reach", x: 4, y: 2 },
   learn: "The one idea this level teaches.",
   grid: {
     width: 5,
     height: 5,
     start: { x: 0, y: 2, dir: "E" },
     walls: [],
-    hazards: [],
+    hazards: [],                               // { x, y, type: "oil" }
     items: [],
     goalTile: { x: 4, y: 2, type: "charger" },
+    // optional world 5 mechanics:
+    // plates: [{ x: 1, y: 1, id: "p1" }],     // latched buttons
+    // gates:  [{ x: 3, y: 1, opensBy: "p1" }], // stays locked until plate/key id is active
   },
   allowed: ["MOVE", "REPEAT"],
+  // REPEAT..END can be nested (up to 3 levels deep) in starter/solution:
   starter: [{ type: "REPEAT", arg: 3 }, { type: "MOVE" }, { type: "END" }],
   solution: [{ type: "REPEAT", arg: 4 }, { type: "MOVE" }, { type: "END" }],
   hints: ["First hint.", "Second hint."],

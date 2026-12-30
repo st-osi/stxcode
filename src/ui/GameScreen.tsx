@@ -168,9 +168,7 @@ export function GameScreen(props: Props) {
   });
 
   const activeLine = () => currentFrame().lineIndex;
-  const repeatLine = () => currentFrame().repeatLineIndex;
-  const activeLap = () => currentFrame().lap;
-  const totalLaps = () => currentFrame().totalLaps;
+  const activeRepeats = () => currentFrame().repeatStack;
 
   const hintsLeft = () => level.hints.length - hintIdx();
 
@@ -449,9 +447,7 @@ export function GameScreen(props: Props) {
           maxLines={level.maxLines}
           disabled={running()}
           activeLine={activeLine()}
-          repeatLine={repeatLine()}
-          lap={activeLap()}
-          totalLaps={totalLaps()}
+          activeRepeats={activeRepeats()}
         />
       </div>
 

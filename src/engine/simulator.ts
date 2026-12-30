@@ -1,6 +1,7 @@
 import type {
   Dir,
   Frame,
+  Gate,
   Level,
   ProgramCmd,
   SimResult,
@@ -19,11 +20,11 @@ const DELTA: Record<Dir, { dx: number; dy: number }> = {
 };
 
 export function turnLeft(dir: Dir): Dir {
-  return DIRS[(DIRS.indexOf(dir) + 3) % 4];
+  return DIRS[(DIRS.indexOf(dir) + 3) % 4]!;
 }
 
 export function turnRight(dir: Dir): Dir {
-  return DIRS[(DIRS.indexOf(dir) + 1) % 4];
+  return DIRS[(DIRS.indexOf(dir) + 1) % 4]!;
 }
 
 function cloneState(state: SimState): SimState {
@@ -36,6 +37,7 @@ function cloneState(state: SimState): SimState {
     said: state.said,
     trail: [...state.trail],
     mood: state.mood,
+    active: [...state.active],
   };
 }
 
@@ -45,15 +47,20 @@ export function createInitialState(level: Level): SimState {
     id: it.id || `${it.type}-${it.x}-${it.y}`,
     picked: false,
   }));
+  const start = level.grid.start;
+  const active = (level.grid.plates || [])
+    .filter((p) => p.x === start.x && p.y === start.y)
+    .map((p) => p.id);
   return {
-    x: level.grid.start.x,
-    y: level.grid.start.y,
-    dir: level.grid.start.dir || "E",
+    x: start.x,
+    y: start.y,
+    dir: start.dir || "E",
     items,
     picked: [],
     said: null,
-    trail: [{ x: level.grid.start.x, y: level.grid.start.y }],
+    trail: [{ x: start.x, y: start.y }],
     mood: "ready",
+    active,
   };
 }
 
@@ -68,6 +75,7 @@ export function makeReadyFrame(level: Level): Frame {
     lap: null,
     totalLaps: null,
     repeatLineIndex: null,
+    repeatStack: [],
   };
 }
 
@@ -80,6 +88,14 @@ function isWall(level: Level, x: number, y: number): boolean {
 
 function hazardAt(level: Level, x: number, y: number) {
   return (level.grid.hazards || []).find((h) => h.x === x && h.y === y) ?? null;
+}
+
+function gateAt(level: Level, x: number, y: number): Gate | null {
+  return (level.grid.gates || []).find((g) => g.x === x && g.y === y) ?? null;
+}
+
+function plateAt(level: Level, x: number, y: number) {
+  return (level.grid.plates || []).find((p) => p.x === x && p.y === y) ?? null;
 }
 
 function itemAt(state: SimState, x: number, y: number) {
@@ -112,6 +128,12 @@ export function checkWin(level: Level, state: SimState): boolean {
     ).length;
     return total > 0 && picked === total && state.x === g.x && state.y === g.y;
   }
+  if (g.type === "visit") {
+    if (g.tiles.length === 0) return false;
+    return g.tiles.every((t) =>
+      state.trail.some((p) => p.x === t.x && p.y === t.y),
+    );
+  }
   return false;
 }
 
@@ -125,9 +147,12 @@ export function goalText(level: Level): string {
     const count = level.grid.items.filter(
       (it) => !g.itemType || it.type === g.itemType,
     ).length;
-    const noun =
-      g.itemType === "screw" ? "screw" : (g.itemType ?? "item");
+    const noun = g.itemType === "screw" ? "screw" : (g.itemType ?? "item");
     return `Pick up all ${count} ${noun}${count === 1 ? "" : "s"} 🤲`;
+  }
+  if (g.type === "visit") {
+    const count = g.tiles.length;
+    return `Paint all ${count} tile${count === 1 ? "" : "s"} 🎨`;
   }
   return "Complete the mission!";
 }
@@ -147,10 +172,11 @@ export function simulate(level: Level, program: ProgramCmd[]): SimResult {
     lap: null,
     totalLaps: null,
     repeatLineIndex: null,
+    repeatStack: [],
   });
 
   if (errors.length > 0) {
-    const first = errors[0];
+    const first = errors[0]!;
     return {
       frames,
       errors,
@@ -170,12 +196,11 @@ export function simulate(level: Level, program: ProgramCmd[]): SimResult {
     };
   }
 
-  let touchedGoalDuringRun = false;
-
   for (let i = 0; i < steps.length; i++) {
-    const step: SimStep = steps[i];
+    const step: SimStep = steps[i]!;
     let message = "";
     let failed = false;
+    let won = false;
 
     const next = cloneState(state);
     next.said = null;
@@ -191,16 +216,31 @@ export function simulate(level: Level, program: ProgramCmd[]): SimResult {
           failed = true;
           next.mood = "bonk";
         } else {
-          next.x = nx;
-          next.y = ny;
-          next.trail.push({ x: nx, y: ny });
-          const hazard = hazardAt(level, nx, ny);
-          if (hazard && hazard.type === "oil") {
-            message = "Whoooa! Bolt slipped on oil! Try another path.";
+          const gate = gateAt(level, nx, ny);
+          if (gate && !next.active.includes(gate.opensBy)) {
+            message =
+              "Click! The gate is locked. Find its key or button first.";
             failed = true;
             next.mood = "oops";
           } else {
-            message = "Bolt rolled forward.";
+            next.x = nx;
+            next.y = ny;
+            next.trail.push({ x: nx, y: ny });
+            const hazard = hazardAt(level, nx, ny);
+            if (hazard && hazard.type === "oil") {
+              message = "Whoooa! Bolt slipped on oil! Try another path.";
+              failed = true;
+              next.mood = "oops";
+            } else {
+              const plate = plateAt(level, nx, ny);
+              if (plate && !next.active.includes(plate.id)) {
+                next.active.push(plate.id);
+                message = "CLICK! Bolt pressed a button. A gate opened!";
+                next.mood = "yay";
+              } else {
+                message = "Bolt rolled forward.";
+              }
+            }
           }
         }
         break;
@@ -220,7 +260,12 @@ export function simulate(level: Level, program: ProgramCmd[]): SimResult {
         if (it) {
           it.picked = true;
           next.picked.push(it.id);
-          message = `Bolt picked up the ${it.type}!`;
+          if (it.type === "key") {
+            next.active.push(it.id);
+            message = "Bolt picked up the key! A gate unlocked!";
+          } else {
+            message = `Bolt picked up the ${it.type}!`;
+          }
           next.mood = "yay";
         } else {
           message = "Nothing here to pick up. Move Bolt onto the item first.";
@@ -244,9 +289,9 @@ export function simulate(level: Level, program: ProgramCmd[]): SimResult {
     }
 
     if (!failed && checkWin(level, next)) {
-      // Reaching the goal mid-program is not enough: Bolt must still be
-      // there when the whole program finishes. Keep running the rest.
-      touchedGoalDuringRun = true;
+      won = true;
+      message = level.win.line;
+      next.mood = "win";
     }
 
     frames.push({
@@ -255,10 +300,11 @@ export function simulate(level: Level, program: ProgramCmd[]): SimResult {
       stepIndex: i,
       lineIndex: step.lineIndex,
       message,
-      status: failed ? "fail" : "running",
+      status: won ? "win" : failed ? "fail" : "running",
       lap: step.lap,
       totalLaps: step.totalLaps,
       repeatLineIndex: step.repeatLineIndex,
+      repeatStack: step.repeatStack,
     });
 
     state = next;
@@ -270,11 +316,18 @@ export function simulate(level: Level, program: ProgramCmd[]): SimResult {
         result: { status: "fail", message, lineIndex: step.lineIndex },
       };
     }
+    if (won) {
+      return {
+        frames,
+        errors: [],
+        result: { status: "win", message, lineIndex: step.lineIndex },
+      };
+    }
   }
 
-  // Win only if Bolt finishes the program at the destination.
+  // All commands ran without winning.
   if (checkWin(level, state)) {
-    const last = frames[frames.length - 1];
+    const last = frames[frames.length - 1]!;
     last.status = "win";
     last.message = level.win.line;
     last.state.mood = "win";
@@ -290,9 +343,7 @@ export function simulate(level: Level, program: ProgramCmd[]): SimResult {
     errors: [],
     result: {
       status: "incomplete",
-      message: touchedGoalDuringRun
-        ? "Bolt passed the goal, but he didn't stop there. End your program on the goal tile!"
-        : "Bolt ran out of commands. Try adding more!",
+      message: "Bolt ran out of commands. Try adding more!",
       lineIndex: frames[frames.length - 1]?.lineIndex ?? null,
     },
   };

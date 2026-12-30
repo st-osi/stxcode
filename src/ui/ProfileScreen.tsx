@@ -1,5 +1,5 @@
 import { For, Show, createSignal } from "solid-js";
-import { ALL_LEVELS } from "../levels/index.ts";
+import { ALL_LEVELS, WORLDS } from "../levels/index.ts";
 import { COMMANDS } from "../engine/commands.ts";
 import {
   MAX_NAME_LENGTH,
@@ -227,7 +227,7 @@ export function ProfileScreen(props: Props) {
             {/* stat pills */}
             <div class="mt-4 flex flex-wrap justify-center gap-2 text-xs font-extrabold text-slate-200 lg:justify-start">
               <span class="rounded-full border-2 border-space-600 bg-space-800 px-3 py-1">
-                🌍 2 worlds
+                🌍 {WORLDS.length} worlds
               </span>
               <span class="rounded-full border-2 border-space-600 bg-space-800 px-3 py-1">
                 🧩 {ALL_LEVELS.length} puzzles
@@ -381,10 +381,18 @@ export function ProfileScreen(props: Props) {
             </For>
           </div>
           <p class="mt-4 text-center text-xs font-bold text-slate-400">
-            🏆 Two worlds to explore:{" "}
-            <span class="text-cyan-300">Bolt Wakes Up</span> and{" "}
-            <span class="text-fuchsia-300">The Loopy Lab</span> — can you get 3
-            stars on every level?
+            🏆 {WORLDS.length} worlds to explore:{" "}
+            <For each={WORLDS}>
+              {(world, i) => (
+                <>
+                  <span class="whitespace-nowrap text-cyan-200">
+                    {world.emoji} {world.name}
+                  </span>
+                  {i() < WORLDS.length - 1 ? " · " : ""}
+                </>
+              )}
+            </For>{" "}
+            — can you get 3 stars on every level?
           </p>
         </section>
 

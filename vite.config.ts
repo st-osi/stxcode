@@ -30,12 +30,15 @@ const precacheUrls = PRECACHE.map((p) => new URL(p, BASE).href);
 const SHELL = new URL("./index.html", BASE).href;
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches
-      .open(CACHE)
-      .then((cache) => cache.addAll(precacheUrls))
-      .then(() => self.skipWaiting()),
-  );
+  // Precache the new version. It waits until the page asks for it
+  // (message SKIP_WAITING), so kids are never reloaded mid-puzzle.
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(precacheUrls)));
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener("activate", (event) => {

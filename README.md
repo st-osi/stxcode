@@ -38,6 +38,25 @@ browser's install button (or the **📲 Install app** button when the browser of
 loaded, the app keeps working offline. Service workers require `localhost` or HTTPS.
 Regenerate the PNG icons any time with `powershell -File tools/make-icons.ps1`.
 
+### Updating an installed / offline app
+
+Every build produces a new `sw.js` with a content-hash cache name (`stxcode-<hash>`) and a
+fresh precache list, so updates are safe and atomic:
+
+1. Deploy the new build (the old app keeps working offline until then).
+2. When the app next runs online — on launch, when it returns to the foreground, when the
+   network comes back, or every 30 minutes — the browser downloads the new `sw.js` and
+   precaches the new assets in the background. It does **not** activate yet.
+3. The app shows a bottom toast: **"✨ A new version of STxCode is ready! [Update now]"**.
+4. Tapping **Update now** activates the new worker (`SKIP_WAITING`), old `stxcode-*`
+   caches are deleted, and the page reloads once into the new version.
+5. Anyone offline simply stays on the cached version and gets the toast the next time
+   they're online.
+
+Profiles and stars live in IndexedDB and are never touched by updates. Tip: when hosting,
+serve `sw.js` with `Cache-Control: no-cache` (GitHub Pages revalidates automatically and
+browsers bypass the HTTP cache for service worker scripts by default).
+
 ## Worlds (6 worlds × 6 levels = 36 puzzles)
 
 | World | Theme | Teaches |
@@ -98,8 +117,10 @@ src/
     Brand.tsx    # STxCode logo mark + wordmark
     install.ts   # beforeinstallprompt hook for the Install app button
     InstallButton.tsx
+    update.ts    # service worker update checks + "Update now" activation
+    UpdateToast.tsx
   App.tsx
-  main.tsx       # renders app + registers the service worker in production
+  main.tsx       # renders app + initializes install prompt and SW updates
   index.css      # Tailwind v4 + theme tokens
 public/
   manifest.webmanifest  # PWA manifest (standalone, icons, theme)

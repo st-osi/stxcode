@@ -12,6 +12,7 @@ import { GameScreen } from "./ui/GameScreen.tsx";
 import { LevelMap } from "./ui/LevelMap.tsx";
 import { ProfileScreen } from "./ui/ProfileScreen.tsx";
 import { Brand } from "./ui/Brand.tsx";
+import { UpdateToast } from "./ui/UpdateToast.tsx";
 
 type View =
   | { kind: "profiles" }
@@ -160,6 +161,7 @@ export default function App() {
           )}
         </Show>
       </Show>
+      <UpdateToast />
     </main>
   );
 }

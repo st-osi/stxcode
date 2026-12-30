@@ -3,9 +3,12 @@
 A free, browser-only coding game for kids ages 8–10. Kids give **Bolt the robot** simple
 **word commands** (`MOVE`, `TURN LEFT`, `PICK`, `SAY`, `REPEAT`) to solve funny puzzles.
 
-- **No backend, no database, no accounts, no external services.** Every level is a TypeScript
+- **No backend, no database server, no external services.** Every level is a TypeScript
   file in the repo; the whole app ships to the browser as static files.
-- **Progress** is saved in the browser's `localStorage` only.
+- **Kid profiles with emoji avatars.** Each kid gets their own stars and progress, stored
+  locally in **IndexedDB** (with a `localStorage` mirror/fallback). Nothing leaves the device.
+- **Parent zone** on the profile screen (behind a simple multiplication gate) to reset a
+  kid's stars, delete a profile, or delete all profiles/progress.
 - **Stack:** SolidJS + TypeScript + Tailwind CSS v4 + Vite.
 
 ## Run it locally
@@ -54,8 +57,12 @@ src/
     world1.ts    # World 1: Bolt Wakes Up (sequence)
     world2.ts    # World 2: The Loopy Lab (REPEAT)
     index.ts
-  progress/      # localStorage progress wrapper
+  progress/      # profiles + per-profile stars
+    db.ts        # IndexedDB store (localStorage fallback), emoji list, legacy migration
+    storage.ts   # star-recording helper
   ui/            # SolidJS components
+    ProfileScreen.tsx  # emoji profile picker, new coder form, parent zone
+    ProfilePill.tsx    # avatar + name "switch profile" button
     LevelMap.tsx
     GameScreen.tsx
     Grid.tsx

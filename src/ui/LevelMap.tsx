@@ -2,13 +2,14 @@ import { For, Show, createMemo } from "solid-js";
 import type { Level } from "../engine/types.ts";
 import { ALL_LEVELS, WORLDS, getLevelIndex, levelsByWorld } from "../levels/index.ts";
 import { goalText } from "../engine/simulator.ts";
-import type { Progress } from "../progress/storage.ts";
+import type { Profile } from "../progress/db.ts";
 import { Brand, BrandMark, Wordmark } from "./Brand.tsx";
+import { ProfilePill } from "./ProfilePill.tsx";
 
 interface Props {
-  progress: Progress;
+  profile: Profile;
   onPlay: (levelId: string) => void;
-  onResetProgress: () => void;
+  onSwitchProfile: () => void;
 }
 
 function Stars(props: { count: number; class?: string }) {
@@ -77,22 +78,32 @@ function LevelCard(props: {
 }
 
 export function LevelMap(props: Props) {
+  const stars = () => props.profile.stars;
+
   const nextUpId = createMemo(
-    () => ALL_LEVELS.find((l) => !(props.progress.stars[l.id] > 0))?.id ?? null,
+    () => ALL_LEVELS.find((l) => !(stars()[l.id] > 0))?.id ?? null,
   );
 
   const totalStars = createMemo(() =>
-    ALL_LEVELS.reduce((sum, l) => sum + (props.progress.stars[l.id] ?? 0), 0),
+    ALL_LEVELS.reduce((sum, l) => sum + (stars()[l.id] ?? 0), 0),
   );
   const maxStars = ALL_LEVELS.length * 3;
   const completedCount = createMemo(
-    () => ALL_LEVELS.filter((l) => (props.progress.stars[l.id] ?? 0) > 0).length,
+    () => ALL_LEVELS.filter((l) => (stars()[l.id] ?? 0) > 0).length,
   );
 
   return (
     <div class="mx-auto flex w-full max-w-5xl flex-col gap-6 px-3 py-6 sm:px-4 lg:px-6">
       {/* Hero */}
-      <header class="rounded-3xl border-2 border-space-600 bg-space-800/70 p-5 text-center shadow-toy sm:p-7">
+      <header class="relative rounded-3xl border-2 border-space-600 bg-space-800/70 p-5 pt-14 text-center shadow-toy sm:p-7 sm:pt-14">
+        <div class="absolute right-3 top-3">
+          <ProfilePill
+            profile={props.profile}
+            showStars={true}
+            title="Switch kid profile"
+            onClick={props.onSwitchProfile}
+          />
+        </div>
         <div class="mb-3 flex justify-center animate-float">
           <Brand size="lg" tagline />
         </div>
@@ -150,7 +161,7 @@ export function LevelMap(props: Props) {
                 {(level) => (
                   <LevelCard
                     level={level}
-                    stars={props.progress.stars[level.id] ?? 0}
+                    stars={stars()[level.id] ?? 0}
                     isNextUp={nextUpId() === level.id}
                     onPlay={() => props.onPlay(level.id)}
                   />
@@ -169,19 +180,8 @@ export function LevelMap(props: Props) {
           <span class="text-xs font-bold text-slate-500">· Bolt's Code Lab</span>
         </div>
         <p class="text-xs font-bold text-slate-500">
-          Progress is saved only in this browser. Nothing is sent anywhere.
+          Progress is saved only in this browser, per profile. Nothing is sent anywhere.
         </p>
-        <button
-          type="button"
-          onClick={() => {
-            if (window.confirm("Reset all stars and start from level 1?")) {
-              props.onResetProgress();
-            }
-          }}
-          class="rounded-xl border border-space-600 px-3 py-1.5 text-xs font-bold text-slate-400 transition hover:border-rose-400/60 hover:text-rose-300"
-        >
-          Reset progress
-        </button>
       </footer>
     </div>
   );

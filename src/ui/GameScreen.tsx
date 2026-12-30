@@ -9,6 +9,7 @@ import { Grid } from "./Grid.tsx";
 import { ProgramBuilder } from "./ProgramBuilder.tsx";
 import { WinModal } from "./WinModal.tsx";
 import { Brand } from "./Brand.tsx";
+import { ProfilePill } from "./ProfilePill.tsx";
 import {
   playBonk,
   playMove,
@@ -24,9 +25,11 @@ const STEP_MS = 420;
 
 interface Props {
   level: Level;
+  profile: { emoji: string; name: string; stars: Record<string, number> };
   levelNumber: number;
   totalLevels: number;
   hasNext: boolean;
+  onSwitchProfile: () => void;
   onExit: () => void;
   onNext: () => void;
   onWin: (stars: number) => void;
@@ -334,7 +337,12 @@ export function GameScreen(props: Props) {
             World {level.world}: {level.worldName}
           </div>
         </div>
-        <Brand class="hidden md:inline-flex" />
+        <Brand class="hidden lg:inline-flex" />
+        <ProfilePill
+          profile={props.profile}
+          title="Switch kid profile"
+          onClick={props.onSwitchProfile}
+        />
         <div class="rounded-full border-2 border-space-600 bg-space-800 px-3 py-1 font-display text-xs font-extrabold text-cyan-300">
           Level {props.levelNumber}/{props.totalLevels}
         </div>

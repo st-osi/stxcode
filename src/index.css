@@ -107,3 +107,108 @@ body {
     opacity: 1;
   }
 }
+
+/* Landing page demo board: Bolt walks a little path, turns, and says hi. */
+.demo-bolt {
+  width: 20%;
+  height: 25%;
+  left: 0%;
+  top: 75%;
+  animation: demo-walk 7s ease-in-out infinite;
+}
+
+.demo-bolt-spin {
+  animation: demo-spin 7s ease-in-out infinite;
+}
+
+.demo-say {
+  opacity: 0;
+  transform: translate(-50%, -100%) scale(0.7);
+  animation: demo-say 7s ease-in-out infinite;
+}
+
+@keyframes demo-walk {
+  0%,
+  6% {
+    left: 0%;
+    top: 75%;
+  }
+  14%,
+  22% {
+    left: 20%;
+    top: 75%;
+  }
+  30%,
+  38% {
+    left: 40%;
+    top: 75%;
+  }
+  46%,
+  54% {
+    left: 40%;
+    top: 50%;
+  }
+  62%,
+  70% {
+    left: 40%;
+    top: 25%;
+  }
+  78%,
+  86% {
+    left: 60%;
+    top: 25%;
+  }
+  94%,
+  100% {
+    left: 80%;
+    top: 25%;
+  }
+}
+
+@keyframes demo-spin {
+  0%,
+  37% {
+    transform: rotate(0deg);
+  }
+  41%,
+  69% {
+    transform: rotate(-90deg);
+  }
+  73%,
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes demo-say {
+  0%,
+  46% {
+    opacity: 0;
+    transform: translate(-50%, -90%) scale(0.7);
+  }
+  52%,
+  92% {
+    opacity: 1;
+    transform: translate(-50%, -100%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -90%) scale(0.7);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .demo-bolt,
+  .demo-bolt-spin,
+  .demo-say {
+    animation: none !important;
+  }
+  .demo-bolt {
+    left: 80%;
+    top: 25%;
+  }
+  .demo-say {
+    opacity: 1;
+    transform: translate(-50%, -100%) scale(1);
+  }
+}

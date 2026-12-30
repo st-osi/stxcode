@@ -33,6 +33,12 @@ export function isIosDevice(): boolean {
 
 export const isStandalone = () => installed() || checkStandalone();
 
+/** On iOS every browser uses WebKit; "Safari" is the only one without a third-party token. */
+export function isIosOtherBrowser(): boolean {
+  if (!isIosDevice() || typeof navigator === "undefined") return false;
+  return /CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo|GSA/i.test(navigator.userAgent);
+}
+
 /** Listen for the browser's "you can install this app" signal. */
 export function initInstallPrompt(): void {
   if (started || typeof window === "undefined") return;
